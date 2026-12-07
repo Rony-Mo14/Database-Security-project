@@ -1,0 +1,277 @@
+CREATE DATABASE SRMS_DB;
+GO
+
+USE SRMS_DB;
+GO
+
+SET ANSI_NULLS ON;
+GO
+
+SET QUOTED_IDENTIFIER ON;
+GO
+
+
+CREATE TABLE STUDENT
+(
+    StudentID INT PRIMARY KEY,
+
+    StudentID_Enc VARBINARY(256) NULL,
+
+    FullName NVARCHAR(100) NOT NULL,
+
+    Email NVARCHAR(100) NOT NULL UNIQUE,
+
+    Phone_Enc VARBINARY(256) NULL,
+
+    DOB DATE NOT NULL,
+
+    Department NVARCHAR(50) NOT NULL,
+
+    ClearanceLevel INT NOT NULL
+        CHECK (ClearanceLevel BETWEEN 1 AND 4)
+);
+GO
+
+
+CREATE TABLE INSTRUCTOR
+(
+    InstructorID INT PRIMARY KEY,
+
+    FullName NVARCHAR(100) NOT NULL,
+
+    Email NVARCHAR(100) NOT NULL UNIQUE,
+
+    ClearanceLevel INT NOT NULL
+        CHECK (ClearanceLevel BETWEEN 1 AND 4)
+);
+GO
+
+
+CREATE TABLE COURSE
+(
+    CourseID INT PRIMARY KEY,
+
+    CourseName NVARCHAR(100) NOT NULL UNIQUE,
+
+    Description NVARCHAR(MAX) NULL,
+
+    PublicInfo NVARCHAR(MAX) NULL
+);
+GO
+
+
+CREATE TABLE USERS
+(
+    UserID INT IDENTITY(1,1) PRIMARY KEY,
+
+    Username NVARCHAR(50) NOT NULL UNIQUE,
+
+    PasswordHash VARBINARY(256) NOT NULL,
+
+    Role NVARCHAR(20) NOT NULL
+        CHECK (Role IN ('Admin','Instructor','TA','Student','Guest')),
+
+    ClearanceLevel INT NOT NULL
+        CHECK (ClearanceLevel BETWEEN 1 AND 4),
+
+    StudentID INT NULL,
+
+    InstructorID INT NULL,
+
+    IsActive BIT NOT NULL DEFAULT 1,
+
+    FailedLogins INT NOT NULL DEFAULT 0,
+
+    LockoutUntil DATETIME NULL,
+
+    CreatedAt DATETIME NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_USERS_STUDENT
+        FOREIGN KEY (StudentID)
+        REFERENCES STUDENT(StudentID),
+
+    CONSTRAINT FK_USERS_INSTRUCTOR
+        FOREIGN KEY (InstructorID)
+        REFERENCES INSTRUCTOR(InstructorID)
+);
+GO
+
+
+
+CREATE TABLE ENROLLMENT
+(
+    StudentID INT NOT NULL,
+    CourseID INT NOT NULL,
+    EnrollmentDate DATE NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT PK_ENROLLMENT
+        PRIMARY KEY (StudentID, CourseID),
+
+    CONSTRAINT FK_ENROLLMENT_STUDENT
+        FOREIGN KEY (StudentID)
+        REFERENCES STUDENT(StudentID),
+
+    CONSTRAINT FK_ENROLLMENT_COURSE
+        FOREIGN KEY (CourseID)
+        REFERENCES COURSE(CourseID)
+);
+GO
+
+
+CREATE TABLE TEACHING_ASSIGNMENT
+(
+    UserID INT NOT NULL,
+    CourseID INT NOT NULL,
+
+    CONSTRAINT PK_TEACHING_ASSIGNMENT
+        PRIMARY KEY (UserID, CourseID),
+
+    CONSTRAINT FK_TA_USER
+        FOREIGN KEY (UserID)
+        REFERENCES USERS(UserID),
+
+    CONSTRAINT FK_TA_COURSE
+        FOREIGN KEY (CourseID)
+        REFERENCES COURSE(CourseID)
+);
+GO
+
+
+
+CREATE TABLE GRADES
+(
+    GradeID INT IDENTITY(1,1) PRIMARY KEY,
+
+    StudentID INT NOT NULL,
+
+    CourseID INT NOT NULL,
+
+    EnteredBy INT NOT NULL,
+
+    GradeValue_Enc VARBINARY(256) NOT NULL,
+
+    DateEntered DATETIME NOT NULL DEFAULT GETDATE(),
+
+    IsPublished BIT NOT NULL DEFAULT 0,
+
+    ClassificationLevel INT NOT NULL
+        CHECK (ClassificationLevel BETWEEN 1 AND 4),
+
+    CONSTRAINT FK_GRADES_STUDENT
+        FOREIGN KEY (StudentID)
+        REFERENCES STUDENT(StudentID),
+
+    CONSTRAINT FK_GRADES_COURSE
+        FOREIGN KEY (CourseID)
+        REFERENCES COURSE(CourseID),
+
+    CONSTRAINT FK_GRADES_USER
+        FOREIGN KEY (EnteredBy)
+        REFERENCES USERS(UserID)
+);
+GO
+
+
+
+CREATE TABLE ATTENDANCE
+(
+    AttendanceID INT IDENTITY(1,1) PRIMARY KEY,
+
+    StudentID INT NOT NULL,
+
+    CourseID INT NOT NULL,
+
+    Status BIT NOT NULL,
+
+    DateRecorded DATETIME NOT NULL DEFAULT GETDATE(),
+
+    RecordedBy INT NOT NULL,
+
+    ClassificationLevel INT NOT NULL
+        CHECK (ClassificationLevel BETWEEN 1 AND 4),
+
+    CONSTRAINT FK_ATTENDANCE_STUDENT
+        FOREIGN KEY (StudentID)
+        REFERENCES STUDENT(StudentID),
+
+    CONSTRAINT FK_ATTENDANCE_COURSE
+        FOREIGN KEY (CourseID)
+        REFERENCES COURSE(CourseID),
+
+    CONSTRAINT FK_ATTENDANCE_USER
+        FOREIGN KEY (RecordedBy)
+        REFERENCES USERS(UserID)
+);
+GO
+
+
+CREATE TABLE ROLE_REQUESTS
+(
+    RequestID INT IDENTITY(1,1) PRIMARY KEY,
+
+    UserID INT NOT NULL,
+
+    CurrentRole NVARCHAR(20) NOT NULL,
+
+    RequestedRole NVARCHAR(20) NOT NULL,
+
+    Reason NVARCHAR(500) NOT NULL,
+
+    Comments NVARCHAR(500) NULL,
+
+    Status NVARCHAR(20) NOT NULL DEFAULT 'Pending'
+        CHECK (Status IN ('Pending','Approved','Denied')),
+
+    DateSubmitted DATETIME NOT NULL DEFAULT GETDATE(),
+
+    ReviewedBy INT NULL,
+
+    ReviewedAt DATETIME NULL,
+
+    CONSTRAINT FK_ROLE_REQUESTS_USER
+        FOREIGN KEY (UserID)
+        REFERENCES USERS(UserID),
+
+    CONSTRAINT FK_ROLE_REQUESTS_REVIEWER
+        FOREIGN KEY (ReviewedBy)
+        REFERENCES USERS(UserID)
+);
+GO
+
+
+CREATE TABLE AUDIT_LOG
+(
+    LogID BIGINT IDENTITY(1,1) PRIMARY KEY,
+
+    UserID INT NULL,
+
+    Action NVARCHAR(50) NOT NULL,
+
+    ObjectName NVARCHAR(128) NOT NULL,
+
+    Decision NVARCHAR(20) NOT NULL,
+
+    Reason NVARCHAR(200) NULL,
+
+    LoggedAt DATETIME NOT NULL DEFAULT GETDATE(),
+
+    CONSTRAINT FK_AUDITLOG_USER
+        FOREIGN KEY (UserID)
+        REFERENCES USERS(UserID)
+);
+GO
+
+CREATE TABLE DATA_CLASSIFICATION
+(
+    ObjectName NVARCHAR(128) PRIMARY KEY,
+
+    ClassificationLevel INT NOT NULL
+        CHECK (ClassificationLevel BETWEEN 1 AND 4)
+);
+GO
+
+SELECT name
+FROM sys.tables
+ORDER BY name;
+
+
