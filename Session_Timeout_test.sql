@@ -1,8 +1,8 @@
-
-
+USE SRMS_DB;
+GO
 SET NOCOUNT ON;
 
-IF DB_NAME() <> N'SRMS_DB_TEST'
+IF DB_NAME() <> N'SRMS_DB'
     THROW 50000, N'Wrong database. Script stopped.', 1;
 
 BEGIN TRY

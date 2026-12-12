@@ -113,6 +113,38 @@ BEGIN CATCH
     );
 END CATCH;
 
+SET @ErrorNumber = 0;
+
+DECLARE @Token UNIQUEIDENTIFIER;
+
+BEGIN TRY
+    EXEC dbo.usp_Login
+        @Username = N'guest1',
+        @Password = N'Pass123!',
+        @SessionToken = @Token OUTPUT;
+
+    IF @Token IS NOT NULL
+    BEGIN
+        EXEC dbo.usp_Logout @SessionToken = @Token;
+
+        INSERT INTO @Results
+        VALUES (N'Login through procedure works', N'OK', N'OK', N'PASS');
+    END
+    ELSE
+        INSERT INTO @Results
+        VALUES (N'Login through procedure works', N'OK', N'No token', N'FAIL');
+END TRY
+BEGIN CATCH
+    INSERT INTO @Results
+    VALUES
+    (
+        N'Login through procedure works',
+        N'OK',
+        CAST(ERROR_NUMBER() AS NVARCHAR(20)),
+        N'FAIL'
+    );
+END CATCH;
+
 SELECT
     TestName,
     Expected,
