@@ -1,64 +1,65 @@
-# Member 2 - Authentication & RBAC (SRMS)
+# Authentication & RBAC (SRMS)
 
-SQL Server module covering user authentication with salted password hashing, session management, role-based access control (GRANT / REVOKE / DENY), administrative user management, and the Part B role-request workflow for the Student Records Management System (SRMS).
-
-Everything is written in T-SQL. The GUI (Member 5) interacts with the database through stored procedures and the `srms_app` SQL login.
+SQL Server module: login with salted hashing, sessions, role permissions (GRANT/REVOKE/DENY), admin user management, and the Part B role-request workflow.
+Everything is T-SQL. The GUI (Member 5) only calls the stored procedures.
 
 ## Requirements
-- Microsoft SQL Server (Express is supported) and SQL Server Management Studio (SSMS) with **Mixed Mode** authentication enabled (required for the `srms_app` SQL login).
-- Administrative privileges (`sysadmin` / appropriate security permissions) to configure logins, database roles, and permissions.
-- Base SRMS schema and sample data already created on the target database (such as `SRMS_DB`), including `FailedLogins` and `LockoutUntil` columns on `USERS` and the `ROLE_REQUESTS` table.
+- SQL Server (Express is fine) + SSMS, **Mixed Mode** authentication (needed for the `srms_app` login).
+- You must be `sysadmin` to run `roles_permissions.sql`.
+- Base schema (`tables.sql`) and sample data (`INSERT.sql`) already run on a database named `SRMS_DB`.
+  `USERS` must have `FailedLogins` and `LockoutUntil`, and `ROLE_REQUESTS` must exist (`setup.sql` stops with a clear message if not).
 
-## Run Order (Open each file in SSMS and execute)
+## Run order (open each file in SSMS, press F5 on the whole file)
 | # | File | What it does | Expected result |
 |---|------|--------------|-----------------|
-| 1 | Base schema & seed scripts | Creates SRMS tables and initial sample data | No errors |
-| 2 | `setup.sql` | Creates authentication and RBAC supporting objects, permissions, password functions, and hashes sample passwords | Supporting objects created and password verification succeeds |
-| 3 | `procedures.sql` | Creates authentication, session, administrative, and role-request stored procedures | Stored procedures created with no errors |
-| 4 | `roles_permissions.sql` | Configures database roles, users, and `GRANT` / `DENY` / `REVOKE` permissions | Role and object permissions configured |
-| 5 | `Procedures_Verification.sql` | Verifies required stored procedures exist and checks for dynamic SQL usage | All expected procedures found; 0 dynamic SQL matches |
+| 1 | `tables.sql` | Base SRMS schema | no errors |
+| 2 | `INSERT.sql` | Sample data | no errors |
+| 3 | `00_create_srms_app_login.sql` | creates the GUI login `srms_app` (password typed locally, see below) | `Login srms_app created.` |
+| 3b | `setup.sql` | `ROLE_PERMISSION` (29 rows), `SESSIONS`, hash functions, `usp_SetPassword`, converts sample passwords to salted hashes | last result: `Users = Hashed80 = VerifiedWithTestPassword` (all equal) |
+| 4 | `procedures.sql` | Stored procedures + helper functions | procedures created, no red error |
+| 5 | `roles_permissions.sql` | SQL roles, DB users, GRANT/DENY | role and object permissions configured |
+| 6 | `Procedures_Verification.sql` | checks required procedures exist and none uses dynamic SQL | procedures verified; 0 dynamic SQL matches |
 
-> Always select the intended database before executing each script, and avoid committing real passwords or connection secrets to Git.
+If a file stops with *"Wrong database ... Script stopped"*, a guard prevented it from running: select `SRMS_DB`, or run the previous file first. All files can be re-run safely.
 
-## Application Login (`srms_app`)
-- Configure the application SQL login (`srms_app`) with a strong password locally before running application permission tests.
-- Never commit real credentials or secrets to the repository; keep local connection strings out of Git.
-- Execute application-level permission tests using the `srms_app` SQL login rather than a `sysadmin` account.
+## Application login (`srms_app`)
+`00_create_srms_app_login.sql` creates the SQL login `srms_app` that the GUI uses (run it before `roles_permissions.sql`). **The password is not in the repo.**
+1. On your own machine, type a strong password in the line `DECLARE @pwd NVARCHAR(128) = N'';` (upper, lower, digit, symbol, 8+ chars).
+2. Run the file, then **put the line back to empty** before any commit/push. Never commit the real password.
+3. Put the same password in your local GUI connection string only (not in Git).
 
 ## Tests
-Run the test scripts after setup, procedures, and permissions are in place (preferably against a dedicated test database):
+Run them after steps 1-6, on a test copy of the database where possible.
+| File | Proves | Expected |
+|------|--------|----------|
+| `Session_Timeout_test.sql` | expired session rejected, logged-out session rejected, valid accepted, 30-min sliding timeout extended | 4 x `PASS` (changes are rolled back/cleaned) |
+| `RBAC_Permission_Role_tests.sql` | GRANT, DENY overrides GRANT, REVOKE of DENY and GRANT, execute rights per role | HasPermission 1 / 1->0 / 0 / 0; role table below |
+| `App_Login_Permissions_test.sql` | **Connect to SSMS as `srms_app`** (not Windows auth) and run: direct table access is denied | `PASS` with error 229 |
 
-| File | What it tests |
-|------|----------------|
-| `Session_Timeout_test.sql` | Tests session expiration, session validation, logout invalidation, and sliding timeout behavior |
-| `App_Login_Permissions_test.sql` | Tests application-level restrictions on direct table access under the `srms_app` login (expects permission denial / error 229) |
-| `RBAC_Permission_Role_tests.sql` | Tests role membership, permission behavior (`GRANT` / `DENY` / `REVOKE`), and stored procedure execution rights across roles |
+Expected `EXECUTE` rights per role (`RBAC_Permission_Role_tests.sql`, 1 = allowed):
 
-Supported roles in the module: **Admin**, **Instructor**, **Teaching Assistant (TA)**, **Student**, and **Guest**.
+| Role | Login | GetSession | CheckAccess | ListUsers | CreateUser | DecideRequest | SubmitRequest |
+|------|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Admin | 1 | 1 | 1 | 1 | 1 | 1 | 0 |
+| Instructor | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
+| TA | 1 | 1 | 1 | 0 | 0 | 0 | 1 |
+| Student | 1 | 1 | 1 | 0 | 0 | 0 | 1 |
+| Guest | 1 | 1 | 1 | 0 | 0 | 0 | 0 |
 
-## How Security Works
-- **Passwords**: Salted `SHA2_512` password hashing with a random salt per user; plain-text passwords are never stored.
-- **Login & Lockout**: Authenticates credentials, enforces account lockout after repeated failed attempts, logs security events to `AUDIT_LOG`, and issues session tokens.
-- **Sessions**: Tracks active sessions with expiration and sliding idle timeout, and invalidates sessions on logout.
-- **RBAC & Ownership Chaining**: Permissions are stored in `ROLE_PERMISSION` and enforced via `usp_CheckAccess` at the start of procedures, while SQL roles restrict direct table access (`DENY` on tables, `GRANT EXECUTE` on allowed procedures).
-- **SQL Injection Prevention**: Stored procedures avoid dynamic SQL (verified by `Procedures_Verification.sql`), and the GUI should always use parameterized commands.
+Sample accounts (all use password `Pass123!` after `setup.sql`): `admin`, `dr_mohamed`, `ta_ali`, `student1`..`student10`, `guest1`.
 
-## Rules for Team Procedures (Members 3, 4, 5)
-1. Create procedures in `dbo` with the `usp_` prefix and avoid dynamic SQL.
-2. Call `usp_CheckAccess` to validate the session and check the required permission code, using the returned user/role/clearance context rather than trusting client-supplied identity or role values.
-3. Grant `EXECUTE` on new procedures only to the intended SQL roles and `srms_app` / application role as required.
-4. Include any new tables in the permission/denial configuration and register new permission codes in `ROLE_PERMISSION`.
+## How security works (short version for the demo)
+- **Passwords**: `PasswordHash = Salt (16 bytes) + SHA2_512(Salt + Password)` = 80 bytes. Random salt per user, never stored in plain text.
+- **Login**: `usp_Login` returns a session token. 5 wrong passwords lock the account for 15 minutes. Wrong username and wrong password give the same message. Every attempt is written to `AUDIT_LOG`.
+- **Sessions**: `SESSIONS` table, token is a random GUID, expires after 30 idle minutes (sliding), logout invalidates it.
+- **RBAC**: permissions are data (`ROLE_PERMISSION`). Every procedure starts with `usp_CheckAccess(@SessionToken, @PermissionCode)`, which validates the session and checks the role.
+- **SQL roles** `srms_Admin / Instructor / TA / Student / Guest`: DENY on every table, GRANT EXECUTE only on procedures. The GUI uses one login (`srms_app`) with no table access; procedures reach the tables through ownership chaining (same `dbo` owner). So real access control = `usp_CheckAccess`, and a direct `SELECT` on a table fails with error 229.
+- **SQL injection**: no dynamic SQL in any `usp_` procedure (checked by `Procedures_Verification.sql`); the GUI must use parameterized commands.
 
-## For the GUI (Member 5)
-- Connect using the `srms_app` login and parameterized queries/commands.
-- Authenticate via `usp_Login`, pass the returned session token on subsequent procedure calls, and call `usp_Logout` on sign-out.
-- Use returned role permissions to tailor UI visibility while relying on SQL Server procedures and `usp_CheckAccess` as the real security boundary.
-
-## Part B - Role Requests
-Users in eligible roles (`Student` / `TA`) can submit role upgrade requests with a reason, while `Admin` users review pending requests to approve or reject them (without reviewing their own request), with actions recorded in the audit log.
-
-## Known Limitations & Open Decisions
-- Password hashing uses salted `SHA2_512` in T-SQL rather than a dedicated slow KDF (such as bcrypt/PBKDF2).
-- Confirm with the team whether approving a role request also updates `ClearanceLevel` or leaves it unchanged.
-- Confirm public/guest access requirements and supporting procedures with the relevant team members.
-```[cite: 10, 14]
+## Rules for every team procedure (Members 3, 4, 5)
+1. Create it in `dbo` with the prefix `usp_`, no dynamic SQL.
+2. First statement after `SET NOCOUNT ON`:
+```sql
+DECLARE @Me INT, @MyRole NVARCHAR(20), @MyClr INT;
+EXEC dbo.usp_CheckAccess @SessionToken = @SessionToken, @PermissionCode = N'VIEW_GRADES',
+     @UserID = @Me OUTPUT, @Role = @MyRole OUTPUT, @ClearanceLevel = @MyClr OUTPUT;
