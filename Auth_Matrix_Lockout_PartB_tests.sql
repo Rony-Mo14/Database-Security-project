@@ -167,6 +167,8 @@ INSERT @r SELECT N'Approve marks Approved with reviewer and time',
   THEN 'PASS' ELSE 'FAIL' END, @err;
 INSERT @r SELECT N'Approve updates USERS.Role to TA',
   CASE WHEN Role = 'TA' THEN 'PASS' ELSE 'FAIL' END, NULL FROM dbo.USERS WHERE UserID = @uid;
+INSERT @r SELECT N'Approve never lowers clearance (>= old, >= TA minimum)',
+  CASE WHEN ClearanceLevel >= @clr AND ClearanceLevel >= dbo.fn_RoleMinClearance(N'TA') THEN 'PASS' ELSE 'FAIL' END, NULL FROM dbo.USERS WHERE UserID = @uid;
 
 SET @err = NULL;
 BEGIN TRY EXEC dbo.usp_DecideRoleRequest @a, @req, N'Denied'; END TRY

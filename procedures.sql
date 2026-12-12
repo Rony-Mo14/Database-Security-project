@@ -622,6 +622,26 @@ BEGIN
 END;
 GO
 
+CREATE OR ALTER FUNCTION dbo.fn_RoleMinClearance
+(
+    @Role NVARCHAR(20)
+)
+RETURNS INT
+AS
+BEGIN
+    -- ASSUMPTION: minimum clearance per role (matches the sample data)
+    RETURN
+        CASE @Role
+            WHEN N'Guest' THEN 1
+            WHEN N'Student' THEN 2
+            WHEN N'TA' THEN 2
+            WHEN N'Instructor' THEN 3
+            WHEN N'Admin' THEN 4
+            ELSE 1
+        END;
+END;
+GO
+
 CREATE OR ALTER PROCEDURE dbo.usp_SubmitRoleRequest
     @SessionToken UNIQUEIDENTIFIER,
     @RequestedRole NVARCHAR(20),
@@ -780,8 +800,13 @@ BEGIN
                OR dbo.fn_RoleRank(@Req) <= dbo.fn_RoleRank(@Cur)
                 THROW 50006, N'Request is no longer valid for the user''s current role. Deny it.', 1;
 
+            -- Role changes; clearance is raised (never lowered) so the new dashboard works
             UPDATE dbo.USERS
-            SET Role = @Req
+            SET Role = @Req,
+                ClearanceLevel =
+                    CASE WHEN ClearanceLevel < dbo.fn_RoleMinClearance(@Req)
+                         THEN dbo.fn_RoleMinClearance(@Req)
+                         ELSE ClearanceLevel END
             WHERE UserID = @ReqUser;
         END;
 
