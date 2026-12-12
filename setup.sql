@@ -1,4 +1,5 @@
-
+USE SRMS_DB;
+GO
 IF DB_NAME() <> N'SRMS_DB'
 BEGIN
     THROW 50000, N'Wrong database. Select SRMS_DB before running this script.', 1;
@@ -260,6 +261,25 @@ GO
 IF DB_NAME() <> N'SRMS_DB'
     THROW 50000, N'Wrong database. Script stopped.', 1;
 
+-- Replace the dummy hashes (0x1111 ...) of the sample accounts with salted hashes.
+-- Test password: Pass123!  (only accounts that are not hashed yet are changed)
+DECLARE @id INT, @pw NVARCHAR(100) = N'Pass123!';
+DECLARE c CURSOR LOCAL FAST_FORWARD FOR
+    SELECT UserID FROM dbo.USERS WHERE DATALENGTH(PasswordHash) <> 80 OR PasswordHash IS NULL;
+OPEN c;
+FETCH NEXT FROM c INTO @id;
+WHILE @@FETCH_STATUS = 0
+BEGIN
+    EXEC dbo.usp_SetPassword @UserID = @id, @NewPassword = @pw;
+    FETCH NEXT FROM c INTO @id;
+END;
+CLOSE c;
+DEALLOCATE c;
+GO
+
+IF DB_NAME() <> N'SRMS_DB'
+    THROW 50000, N'Wrong database. Script stopped.', 1;
+
 IF OBJECT_ID(N'dbo.USERS', N'U') IS NULL
    OR OBJECT_ID(N'dbo.ROLE_PERMISSION', N'U') IS NULL
    OR OBJECT_ID(N'dbo.SESSIONS', N'U') IS NULL
@@ -295,6 +315,7 @@ WHERE schema_id = SCHEMA_ID(N'dbo')
 
 SELECT
     COUNT(*) AS Users,
-    SUM(CASE WHEN DATALENGTH(PasswordHash) = 80 THEN 1 ELSE 0 END) AS Hashed80
+    SUM(CASE WHEN DATALENGTH(PasswordHash) = 80 THEN 1 ELSE 0 END) AS Hashed80,
+    SUM(CASE WHEN dbo.fn_VerifyPassword(PasswordHash, N'Pass123!') = 1 THEN 1 ELSE 0 END) AS VerifiedWithTestPassword
 FROM dbo.USERS;
 GO

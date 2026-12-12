@@ -1,6 +1,7 @@
-
-IF DB_NAME() <> N'SRMS_DB_TEST'
-    THROW 50000, N'Wrong database. Select SRMS_DB_TEST before running this test.', 1;
+USE SRMS_DB;
+GO
+IF DB_NAME() <> N'SRMS_DB'
+    THROW 50000, N'Wrong database. Select SRMS_DB before running this test.', 1;
 GO
 
 IF DATABASE_PRINCIPAL_ID(N'srms_u_Student') IS NULL

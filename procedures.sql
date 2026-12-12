@@ -1,11 +1,8 @@
-
 USE SRMS_DB;
 GO
 
 IF DB_NAME() <> N'SRMS_DB'
-    THROW 50000, N'Wrong database. Script stopped.', 1;
-
-IF OBJECT_ID(N'dbo.SESSIONS', N'U') IS NULL
+   OR OBJECT_ID(N'dbo.SESSIONS', N'U') IS NULL
    OR OBJECT_ID(N'dbo.USERS', N'U') IS NULL
    OR OBJECT_ID(N'dbo.ROLE_PERMISSION', N'U') IS NULL
    OR OBJECT_ID(N'dbo.ROLE_REQUESTS', N'U') IS NULL
@@ -16,7 +13,8 @@ IF OBJECT_ID(N'dbo.SESSIONS', N'U') IS NULL
    OR OBJECT_ID(N'dbo.fn_IsStrongPassword', N'FN') IS NULL
    OR OBJECT_ID(N'dbo.usp_SetPassword', N'P') IS NULL
 BEGIN
-    THROW 50000, N'01_setup.sql or required schema objects are missing. Script stopped.', 1;
+    RAISERROR(N'Wrong database, or 01_setup.sql / required tables are missing. Script stopped.', 16, 1);
+    SET NOEXEC ON;
 END;
 GO
 
@@ -827,4 +825,7 @@ FROM sys.procedures
 WHERE schema_id = SCHEMA_ID(N'dbo')
   AND name LIKE N'usp[_]%'
 ORDER BY name;
+GO
+
+SET NOEXEC OFF;
 GO

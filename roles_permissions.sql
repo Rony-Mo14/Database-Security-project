@@ -1,4 +1,5 @@
-
+USE SRMS_DB;
+GO
 IF DB_NAME() <> N'SRMS_DB'
    OR SUSER_ID(N'srms_app') IS NULL
 BEGIN

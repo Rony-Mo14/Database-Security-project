@@ -1,8 +1,7 @@
-
 SET NOCOUNT ON;
 
-IF DB_NAME() <> N'SRMS_DB_TEST'
-    THROW 50000, N'Wrong database. Select SRMS_DB_TEST before running this test.', 1;
+IF DB_NAME() <> N'SRMS_DB'
+    THROW 50000, N'Wrong database. Select SRMS_DB before running this test.', 1;
 
 IF SUSER_SNAME() <> N'srms_app'
     THROW 50001, N'This test must run using the srms_app login.', 1;

@@ -1,4 +1,5 @@
-
+USE SRMS_DB;
+GO
 IF DB_NAME() <> N'SRMS_DB'
 BEGIN
     THROW 50000, N'Wrong database. Select SRMS_DB before running this verification script.', 1;
