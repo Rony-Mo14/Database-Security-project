@@ -164,12 +164,12 @@ Students and TAs submit upgrade requests (`Pending`) without being able to self-
 
 ## Team Members
 
-| # | Name | Student ID |
-| :-: | :--- | :---: |
-| 1 | Rawan Mohamed Abdel Fattah | `931240135` |
-| 2 | Basmala Samy Zaky | `931240082` |
-| 3 | Moatasem Mohamed Osman | `931260091` |
-| 4 | Esraa Safwat Mohamed | `931240031` |
-| 5 | Jowiria Hassan Abdelrahman | `931240102` |
+| # | Name | 
+| :-: | :--- | 
+| 1 | Rawan Mohamed Abdel Fattah | 
+| 2 | Basmala Samy Zaky | 
+| 3 | Moatasem Mohamed Osman | 
+| 4 | Esraa Safwat Mohamed | 
+| 5 | Jowiria Hassan Abdelrahman | 
 
 
